@@ -338,14 +338,48 @@ async function main() {
     process.exit(1);
   }
 
-  const answers = await inquirer.prompt([
+  // Set default editor based on OS
+  if (!process.env.EDITOR && !process.env.VISUAL) {
+    process.env.EDITOR = process.platform === 'win32' ? 'notepad' : 'nano';
+  }
+
+  // Ask input method first
+  const { inputMethod } = await inquirer.prompt([
     {
-      type: 'editor',
-      name: 'topic',
-      message: 'Enter the discussion topic (opens editor):',
-      validate: (input) => input.trim().length > 0 || 'Topic cannot be empty',
-      waitUserInput: false,
+      type: 'list',
+      name: 'inputMethod',
+      message: 'How do you want to input the topic?',
+      choices: [
+        { name: 'Type here (single line)', value: 'inline' },
+        { name: 'Open editor (multi-line)', value: 'editor' },
+      ],
     },
+  ]);
+
+  let topic;
+  if (inputMethod === 'editor') {
+    const editorAnswer = await inquirer.prompt([
+      {
+        type: 'editor',
+        name: 'topic',
+        message: 'Enter the discussion topic:',
+        validate: (input) => input.trim().length > 0 || 'Topic cannot be empty',
+      },
+    ]);
+    topic = editorAnswer.topic;
+  } else {
+    const inlineAnswer = await inquirer.prompt([
+      {
+        type: 'input',
+        name: 'topic',
+        message: 'Enter the discussion topic:',
+        validate: (input) => input.trim().length > 0 || 'Topic cannot be empty',
+      },
+    ]);
+    topic = inlineAnswer.topic;
+  }
+
+  const answers = await inquirer.prompt([
     {
       type: 'list',
       name: 'hostModel',
@@ -380,7 +414,7 @@ async function main() {
   ]);
 
   await runRoundtable(
-    answers.topic,
+    topic,
     answers.hostModel,
     answers.participants,
     answers.maxTokens
